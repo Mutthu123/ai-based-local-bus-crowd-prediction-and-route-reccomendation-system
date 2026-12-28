@@ -1,0 +1,130 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bus Management System - Login</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #0879b9, #12a8d0);
+        }
+
+        .login-container {
+            width: 90%;
+            max-width: 620px;
+            background: white;
+            padding: 55px 45px;
+            border-radius: 22px;
+            text-align: center;
+            box-shadow: 0 10px 35px rgba(0,0,0,0.2);
+        }
+
+        h1 {
+            color: #153e57;
+            font-size: 34px;
+            margin-bottom: 25px;
+        }
+
+        .subtitle {
+            color: #777;
+            font-size: 21px;
+            margin-bottom: 35px;
+        }
+
+        .input-box {
+            width: 100%;
+            padding: 18px;
+            margin-bottom: 20px;
+            border: 1px solid #ccc;
+            border-radius: 12px;
+            font-size: 17px;
+            outline: none;
+        }
+
+        .input-box:focus {
+            border-color: #0879b9;
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 18px;
+            background: #0879b9;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 21px;
+            cursor: pointer;
+        }
+
+        .login-btn:hover {
+            background: #056497;
+        }
+
+        .footer {
+            margin-top: 30px;
+            color: #888;
+            font-size: 17px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="login-container">
+
+        <h1>🚌 Bus Management System</h1>
+
+        <p class="subtitle">
+            AI-Based Local Bus Crowd Prediction
+        </p>
+
+        <form id="loginForm">
+
+            <input
+                type="email"
+                id="email"
+                class="input-box"
+                placeholder="Enter Email ID"
+                required
+            >
+
+            <input
+                type="password"
+                id="password"
+                class="input-box"
+                placeholder="Enter Password"
+                required
+            >
+
+            <button type="submit" class="login-btn">
+                Login
+            </button>
+
+        </form>
+
+        <div class="footer">
+            AI Bus Crowd Prediction System<br>
+            Bengaluru, Karnataka
+        </div>
+
+    </div>
+
+    <script src="login.js"></script>
+
+</body>
+</html>
+

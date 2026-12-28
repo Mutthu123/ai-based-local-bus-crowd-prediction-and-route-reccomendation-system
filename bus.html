@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<title>Where are you going today?</title>
+<link rel="icon" href="data:,"> 
+<style>
+  :root{
+    --navy:#17408b; --navy-dark:#0f2d63; --ink:#1e293b; --muted:#64748b;
+    --line:#e2e8f0; --bg:#f1f5f9; --card:#ffffff; --accent:#2563eb; --red:#ef4444; --amber:#f59e0b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Inter","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+  .hero{background:linear-gradient(180deg,var(--navy-dark),var(--navy));padding:48px 20px 110px;text-align:center;color:#fff;
+        clip-path:ellipse(120% 100% at 50% 0%)}
+  .live{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.04em;
+        padding:6px 14px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(255,255,255,.1)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:pulse 1.8s infinite}
+  @keyframes pulse{to{box-shadow:0 0 0 8px rgba(34,197,94,0)}}
+  h1{font-size:clamp(26px,4vw,38px);margin:18px 0 8px;font-weight:800}
+  .sub{font-size:13px;opacity:.8}
+  .panel{max-width:620px;margin:-70px auto 0;background:var(--card);border-radius:20px;padding:22px;
+         box-shadow:0 12px 40px rgba(15,45,99,.25);position:relative}
+  .row{display:grid;gap:14px}
+  .route{grid-template-columns:1fr 40px 1fr;align-items:end}
+  .opts{grid-template-columns:1fr 1fr 1.3fr;margin-top:14px}
+  label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+  input,select{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:14px;
+               background:#f8fafc;color:var(--ink)}
+  input:focus,select:focus{outline:2px solid var(--accent);background:#fff}
+  .swap{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:16px;color:var(--muted)}
+  .swap:hover{background:var(--bg)}
+  .go{width:100%;margin-top:18px;padding:14px;border:0;border-radius:10px;background:linear-gradient(90deg,var(--navy-dark),var(--accent));
+      color:#fff;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+  .go:hover{filter:brightness(1.1)}
+  .cols{max-width:960px;margin:48px auto;padding:0 20px;display:grid;grid-template-columns:1fr 1fr;gap:28px}
+  h2{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.06em;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .recent{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;
+          padding:14px;margin-bottom:10px;cursor:pointer;width:100%;text-align:left;font:inherit}
+  .recent:hover{border-color:var(--accent)}
+  .recent .path{flex:1;font-size:13px;font-weight:600;color:var(--navy)}
+  .recent small{display:block;color:var(--muted);font-weight:400;font-size:11px;margin-top:3px}
+  .empty{background:#fff;border:1px solid var(--line);border-radius:12px;padding:48px 20px;text-align:center;color:var(--muted)}
+  .empty b{display:block;color:var(--ink);font-size:14px;margin:8px 0 4px}
+  .empty span{font-size:12px}
+  #result{max-width:620px;margin:20px auto 0;padding:0 20px;display:none}
+  .bus{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+  .badge{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#fff}
+  @media(max-width:640px){.route,.opts,.cols{grid-template-columns:1fr}.swap{justify-self:center}}
+
+  .topbar{position:absolute;top:0;right:0;padding:14px 20px;display:flex;align-items:center;gap:10px;z-index:5;color:#fff;font-size:13px}
+  .topbar img{width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.6)}
+  .topbar button{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+  .topbar button:hover{background:rgba(255,255,255,.25)}
+  .hero{position:relative}
+
+  .nav{position:absolute;top:0;left:0;padding:14px 20px;display:flex;gap:6px;z-index:6}
+  .nav button{padding:8px 16px;border-radius:999px;border:0;background:transparent;color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;opacity:.8}
+  .nav button:hover{opacity:1;background:rgba(255,255,255,.12)}
+  .nav button.on{background:#fff;color:var(--navy-dark);opacity:1}
+  #mapview{display:none;background:var(--navy-dark);padding-top:64px;min-height:100vh}
+  .mapinfo{background:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:13px}
+  .mapinfo b{color:var(--navy)}
+  .mapinfo button{padding:7px 14px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+  .mapinfo button.ghost{background:var(--bg);color:var(--ink)}
+  #map{background:#dbe7f3;height:calc(100vh - 64px - 52px);min-height:420px;width:100%}
+  .pop button{margin:6px 6px 0 0;padding:5px 10px;border:0;border-radius:6px;background:var(--accent);color:#fff;font:inherit;font-size:12px;cursor:pointer}
+  .pop button.to{background:var(--red)}
+  @media(max-width:640px){.nav{padding:14px 10px}.topbar span{display:none}}
+</style>
+</head>
+<body>
+<nav class="nav" id="nav">
+  <button class="on" data-view="home">🏠 Home</button>
+  <button data-view="map">🗺 Map</button>
+</nav>
+<div class="topbar" id="authbar"><button id="signin">Sign in with Google</button></div>
+<div id="homeview">
+<header class="hero">
+  <span class="live"><i class="dot"></i>LIVE TRACKING ACTIVE</span>
+  <h1>Where are you going today?</h1>
+  <p class="sub">AI-powered crowd prediction across Karnataka's BMTC, KSRTC, KKRTC &amp; more</p>
+</header>
+
+<main>
+<datalist id="places"><option value="Kempegowda Bus Station (Majestic)"><option value="Silk Board Junction"><option value="Electronic City Phase-1"><option value="Electronic City Phase-2"><option value="Shivajinagar Bus Station"><option value="Shantinagar Bus Station"><option value="KR Market"><option value="Yeshwanthpur"><option value="Hebbal"><option value="Yelahanka"><option value="Banashankari"><option value="Jayanagar 4th Block"><option value="Jayanagar 9th Block"><option value="JP Nagar"><option value="BTM Layout"><option value="HSR Layout"><option value="Koramangala"><option value="Indiranagar"><option value="MG Road"><option value="Brigade Road"><option value="Cubbon Park"><option value="Vidhana Soudha"><option value="Whitefield"><option value="ITPL"><option value="Marathahalli"><option value="Kadubeesanahalli"><option value="Bellandur"><option value="Sarjapur Road"><option value="Hosur Road"><option value="Bommanahalli"><option value="Kengeri"><option value="Kengeri Satellite Town"><option value="Nayandahalli"><option value="Rajajinagar"><option value="Malleshwaram"><option value="Mekhri Circle"><option value="Peenya"><option value="Jalahalli"><option value="Nagawara"><option value="Kalyan Nagar"><option value="KR Puram"><option value="Tin Factory"><option value="Mahadevapura"><option value="Domlur"><option value="Ulsoor"><option value="Richmond Circle"><option value="Lalbagh"><option value="Basavanagudi"><option value="Vijayanagar"><option value="Mysore Road Satellite Bus Station"><option value="Kadugodi"><option value="Hoskote"><option value="Bannerghatta"><option value="Gottigere"><option value="Kudlu Gate"><option value="Hebbagodi"><option value="Attibele"><option value="Devanahalli"><option value="Kempegowda International Airport"><option value="Nelamangala"><option value="Tumkur Road"><option value="Dasarahalli"><option value="Banaswadi"><option value="Ramamurthy Nagar"><option value="Sadashivanagar"><option value="Vyalikaval"><option value="Chickpet"><option value="Banashankari TTMC"><option value="Domlur TTMC"><option value="Yeshwanthpur TTMC"><option value="Koramangala Water Tank"><option value="Agara"><option value="Iblur"><option value="Nagarbhavi"><option value="Mathikere"><option value="Lingarajapuram"><option value="Hennur"><option value="Thanisandra"><option value="Bagalur Cross"></datalist>
+  <section class="panel">
+    <div class="row route">
+      <div><label>📍 From</label><input id="from" list="places" autocomplete="off" placeholder="Starting stop or area"></div>
+      <button class="swap" id="swap" title="Swap" aria-label="Swap from and to">⇄</button>
+      <div><label>📍 To</label><input id="to" list="places" autocomplete="off" placeholder="Destination stop or area"></div>
+    </div>
+    <div class="row opts">
+      <div><label>📅 Date</label><input type="date" id="date"></div>
+      <div><label>🕒 Time</label><input type="time" id="time"></div>
+      <div><label>⚙ Preference</label>
+        <select id="pref">
+          <option>Balanced (Recommended)</option><option>Least crowded</option>
+          <option>Fastest</option><option>Fewest transfers</option>
+        </select></div>
+    </div>
+    <button class="go" id="search">🔍 Search Buses &amp; Predict Crowd</button>
+  </section>
+
+  <div id="result"></div>
+
+  <section class="cols">
+    <div>
+      <h2>RECENT SEARCHES</h2>
+      <div id="recents"></div>
+    </div>
+    <div>
+      <h2>LIVE BUSES <i class="dot" style="background:var(--amber);animation:none"></i></h2>
+      <div class="empty">🚌<b>No active buses right now</b><span>Buses will appear here when they start their trips.</span></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<section id="mapview">
+  <div class="mapinfo">
+    <span>From: <b id="mfrom">not set</b></span>
+    <span>To: <b id="mto">not set</b></span>
+    <button id="msearch">Search these buses</button>
+    <button class="ghost" id="mclear">Clear</button>
+    <span id="mapnote" style="display:none;color:#b45309">Map tiles are blocked; markers still work.</span>
+    <span style="color:#64748b">Tap a stop on the map to set it as From or To.</span>
+  </div>
+  <div id="map"></div>
+</section>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const now = new Date();
+  $('date').value = now.toISOString().slice(0,10);
+  $('time').value = now.toTimeString().slice(0,5);
+
+  const recents = [
+    {from:'Kempegowda Bus Station', to:'Silk Board Junction', ago:'9 hours, 47 minutes ago'},
+    {from:'Kempegowda Bus Station', to:'Electronic City Phase-1', ago:'9 hours, 53 minutes ago'}
+  ];
+  function renderRecents(){
+    $('recents').innerHTML = '';
+    recents.forEach(r=>{
+      const b = document.createElement('button');
+      b.className = 'recent';
+      b.innerHTML = `🔍<span class="path">${r.from} › ${r.to}<small>${r.ago}</small></span>➜`;
+      b.onclick = () => { $('from').value = r.from; $('to').value = r.to; };
+      $('recents').appendChild(b);
+    });
+  }
+  renderRecents();
+
+  $('swap').onclick = () => { [$('from').value,$('to').value] = [$('to').value,$('from').value]; };
+
+  // Demo crowd prediction — replace with your real API call
+  $('search').onclick = () => {
+    const from = $('from').value.trim(), to = $('to').value.trim();
+    if(!from || !to){ alert('Enter both a starting stop and a destination.'); return; }
+    recents.unshift({from,to,ago:'just now'}); recents.length = Math.min(recents.length,5); renderRecents();
+    const levels = [['Low','#22c55e'],['Medium','#f59e0b'],['High','#ef4444']];
+    const routes = ['500D','335E','356CT'].map(n => ({n, c:levels[Math.floor(Math.random()*3)], eta:5+Math.floor(Math.random()*20)}));
+    $('result').style.display = 'block';
+    $('result').innerHTML = routes.map(r=>`<div class="bus"><div><b>${r.n}</b><br><small style="color:#64748b">Arrives in ${r.eta} min</small></div>
+      <span class="badge" style="background:${r.c[1]}">${r.c[0]} crowd</span></div>`).join('');
+  };
+</script>
+
+<script type="module">
+  // 1) Firebase console (backed by your GCP project) -> Project settings -> Your apps -> Web app -> copy config
+  // 2) Authentication -> Sign-in method -> enable Google
+  // 3) Authentication -> Settings -> Authorized domains -> add your domain (localhost is allowed by default)
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+    from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+    projectId: "YOUR_PROJECT_ID",
+    appId: "YOUR_APP_ID"
+  };
+
+  const auth = getAuth(initializeApp(firebaseConfig));
+  const bar = document.getElementById("authbar");
+
+  function showSignedOut(){
+    bar.innerHTML = '<button id="signin">Sign in with Google</button>';
+    document.getElementById("signin").onclick = () =>
+      signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert("Sign-in failed: " + e.message));
+  }
+  function showSignedIn(u){
+    bar.innerHTML = `<img src="${u.photoURL || ''}" alt="" referrerpolicy="no-referrer">
+      <span>${u.displayName || u.email}</span><button id="signout">Sign out</button>`;
+    document.getElementById("signout").onclick = () => signOut(auth);
+    document.querySelector("h1").textContent = "Where are you going today, " + (u.displayName||"").split(" ")[0] + "?";
+  }
+  showSignedOut();
+  onAuthStateChanged(auth, u => {
+    if (u) showSignedIn(u);
+    else { showSignedOut(); document.querySelector("h1").textContent = "Where are you going today?"; }
+  });
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" onerror="this.onerror=null;var n=document.createElement('script');n.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';document.body.appendChild(n)"></script>
+<script>
+  const COORDS = {
+    "Kempegowda Bus Station (Majestic)":[12.9774,77.5724],"Silk Board Junction":[12.9172,77.6228],
+    "Electronic City Phase-1":[12.8456,77.6603],"Shivajinagar Bus Station":[12.9857,77.6057],
+    "KR Market":[12.9648,77.5775],"Yeshwanthpur":[13.0285,77.5409],"Hebbal":[13.0358,77.5970],
+    "Yelahanka":[13.1007,77.5963],"Banashankari":[12.9255,77.5468],"Jayanagar 4th Block":[12.9308,77.5838],
+    "JP Nagar":[12.9063,77.5857],"BTM Layout":[12.9166,77.6101],"HSR Layout":[12.9116,77.6389],
+    "Koramangala":[12.9352,77.6245],"Indiranagar":[12.9784,77.6408],"MG Road":[12.9755,77.6066],
+    "Whitefield":[12.9698,77.7500],"ITPL":[12.9858,77.7370],"Marathahalli":[12.9591,77.6974],
+    "Bellandur":[12.9304,77.6784],"Kengeri":[12.9174,77.4833],"Rajajinagar":[12.9916,77.5520],
+    "Malleshwaram":[13.0035,77.5646],"Peenya":[13.0285,77.5197],"KR Puram":[13.0070,77.6957],
+    "Domlur":[12.9610,77.6387],"Mahadevapura":[12.9910,77.6970],"Vijayanagar":[12.9719,77.5300],
+    "Basavanagudi":[12.9422,77.5738],"Lalbagh":[12.9507,77.5848],"Cubbon Park":[12.9763,77.5929],
+    "Vidhana Soudha":[12.9797,77.5907],"Hennur":[13.0358,77.6400],"Nagawara":[13.0450,77.6200],
+    "Kalyan Nagar":[13.0250,77.6400],"Jalahalli":[13.0480,77.5400],"Bommanahalli":[12.9060,77.6240],
+    "Hoskote":[13.0707,77.7982],"Kempegowda International Airport":[13.1986,77.7066],
+    "Devanahalli":[13.2487,77.7134],"Nayandahalli":[12.9430,77.5230],"Ulsoor":[12.9816,77.6200]
+  };
+  let map, markers = {}, line = null, mapReady = false;
+
+  function showView(v){
+    document.getElementById('homeview').style.display = v==='home' ? 'block' : 'none';
+    document.getElementById('mapview').style.display = v==='map' ? 'block' : 'none';
+    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view===v));
+    if(v==='map'){ initMap(); setTimeout(()=>{ if(map){ map.invalidateSize(); drawRoute(true); } else drawRoute(false); },50); }
+    window.scrollTo(0,0);
+  }
+  document.querySelectorAll('#nav button').forEach(b => b.onclick = () => showView(b.dataset.view));
+
+  function initMap(){
+    if(mapReady) return; mapReady = true;
+    if(typeof L === 'undefined'){ renderFallback(); return; }
+    map = L.map('map').setView([12.9716,77.5946], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      {maxZoom:19, attribution:'&copy; OpenStreetMap contributors'}).on('tileerror',()=>{document.getElementById('mapnote').style.display='inline'}).addTo(map);
+    Object.keys(COORDS).forEach((name,i) => {
+      const m = L.circleMarker(COORDS[name], {radius:7, color:'#17408b', weight:2, fillColor:'#60a5fa', fillOpacity:.9}).addTo(map);
+      m.bindPopup(`<div class="pop"><b>${name}</b><br>
+        <button onclick="setPt('from',${i})">From here</button><button class="to" onclick="setPt('to',${i})">To here</button></div>`);
+      markers[name] = m;
+    });
+  }
+  function renderFallback(){
+    const box = document.getElementById('map');
+    box.style.overflow='auto'; box.style.padding='16px'; box.style.background='#f8fafc';
+    box.innerHTML = '<p style="margin-bottom:12px;color:#b45309">The map library could not load (check your internet connection or ad blocker). You can still pick stops from this list.</p>' +
+      Object.keys(COORDS).map((n,i)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #e2e8f0"><span>${n}</span><span><button onclick="setPt('from',${i})" style="padding:4px 10px;border:0;border-radius:6px;background:#2563eb;color:#fff;cursor:pointer">From</button> <button onclick="setPt('to',${i})" style="padding:4px 10px;border:0;border-radius:6px;background:#ef4444;color:#fff;cursor:pointer">To</button></span></div>`).join('');
+  }
+  function setPt(kind, i){
+    const name = Object.keys(COORDS)[i];
+    document.getElementById(kind).value = name;
+    if(map) map.closePopup(); drawRoute(false);
+  }
+  function drawRoute(fit){
+    const f = document.getElementById('from').value, t = document.getElementById('to').value;
+    document.getElementById('mfrom').textContent = f || 'not set';
+    document.getElementById('mto').textContent = t || 'not set';
+    if(!map) return;
+    if(line){ map.removeLayer(line); line = null; }
+    Object.values(markers).forEach(m => m.setStyle({fillColor:'#60a5fa'}));
+    if(markers[f]) markers[f].setStyle({fillColor:'#22c55e'});
+    if(markers[t]) markers[t].setStyle({fillColor:'#ef4444'});
+    if(COORDS[f] && COORDS[t]){
+      line = L.polyline([COORDS[f],COORDS[t]], {color:'#2563eb', weight:4, dashArray:'8 8'}).addTo(map);
+      if(fit || true) map.fitBounds(line.getBounds(), {padding:[60,60]});
+    }
+  }
+  document.getElementById('mclear').onclick = () => { from.value=''; to.value=''; drawRoute(false); };
+  document.getElementById('msearch').onclick = () => {
+    if(!from.value || !to.value){ alert('Pick both a From and a To stop on the map.'); return; }
+    showView('home'); document.getElementById('search').click();
+  };
+</script>
+</body>
+</html>
+
+
